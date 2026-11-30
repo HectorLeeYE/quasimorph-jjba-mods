@@ -1,0 +1,13 @@
+{
+  "UniqueModName": "StarPlatinum",
+  "Assemblies": [
+    "StarPlatinum.dll"
+  ],
+  "Dependencies": [],
+  "SteamTags": [
+    "Gameplay Tweaks",
+    "Graphical",
+    "1.0"
+  ],
+  "RoomPresetNamespaceSlot": 0
+}

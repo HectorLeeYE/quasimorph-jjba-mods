@@ -1,0 +1,132 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Star Platinum - a JoJo-themed Quasimorph mod.
+
+    Build:   .\build.ps1             (finds the game, builds, deploys for local testing)
+    or:      dotnet build -c Release -p:GameDir="D:\SteamLibrary\steamapps\common\Quasimorph"
+
+    Nothing of the game's is redistributed: every game/Unity reference resolves from the
+    player's own install with Private=false, and 0Harmony.dll / Newtonsoft.Json.dll already
+    ship with the game, so the NuGet packages below are compile-time only.
+  -->
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>StarPlatinum</AssemblyName>
+    <RootNamespace>StarPlatinum</RootNamespace>
+    <Version>1.0.0</Version>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <DebugType>none</DebugType>
+    <CopyLocalLockFileAssemblies>false</CopyLocalLockFileAssemblies>
+    <!-- The game's assemblies are built against Unity's netstandard shims; the version skew
+         against the SDK reference pack is expected and harmless at runtime. -->
+    <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+
+    <!-- Must match UniqueModName in modmanifest.json and the LocalUserPresets folder name. -->
+    <UniqueModName>StarPlatinum</UniqueModName>
+    <RepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildProjectDirectory)\..\..\'))</RepoRoot>
+    <DistDir>$(RepoRoot)dist\$(UniqueModName)\</DistDir>
+  </PropertyGroup>
+
+  <!-- Locate the game. Override with -p:GameDir=... or -p:GameManagedDir=... -->
+  <PropertyGroup Condition="'$(GameDir)' == ''">
+    <GameDir>$([MSBuild]::GetRegistryValueFromView('HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\Steam App 2059170', 'InstallLocation', null, RegistryView.Registry64, RegistryView.Registry32))</GameDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GameDir)' == '' Or !Exists('$(GameDir)')">
+    <_SteamPath>$([MSBuild]::GetRegistryValueFromView('HKEY_CURRENT_USER\SOFTWARE\Valve\Steam', 'SteamPath', null, RegistryView.Registry32))</_SteamPath>
+    <GameDir Condition="'$(_SteamPath)' != ''">$(_SteamPath)\steamapps\common\Quasimorph</GameDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GameDir)' == '' Or !Exists('$(GameDir)')">
+    <GameDir>C:\Program Files (x86)\Steam\steamapps\common\Quasimorph</GameDir>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(GameManagedDir)' == ''">
+    <GameManagedDir>$(GameDir)\Quasimorph_Data\Managed</GameManagedDir>
+  </PropertyGroup>
+
+  <!-- Local mods load from here (Bootstrap.InitMods reads Steam Workshop + LocalUserPresets). -->
+  <PropertyGroup>
+    <QmLocalModsDir>$(USERPROFILE)\AppData\LocalLow\Magnum Scriptum Ltd\Quasimorph\LocalUserPresets\$(UniqueModName)\</QmLocalModsDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(GameManagedDir)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(GameManagedDir)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.IMGUIModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.IMGUIModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Decoding user-supplied .ogg/.mp3 sound overrides. -->
+    <Reference Include="UnityEngine.UnityWebRequestModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.UnityWebRequestModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.UnityWebRequestAudioModule">
+      <HintPath>$(GameManagedDir)\UnityEngine.UnityWebRequestAudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Compile-time only: the game ships Harmony 2.3.3 and Newtonsoft.Json. -->
+    <PackageReference Include="Lib.Harmony" Version="2.3.3" ExcludeAssets="runtime" PrivateAssets="all" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" ExcludeAssets="runtime" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="modmanifest.json" />
+    <None Include="patch-targets.json" />
+  </ItemGroup>
+
+  <Target Name="QmCheckGame" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(GameManagedDir)\Assembly-CSharp.dll')"
+           Text="Quasimorph was not found (looked for '$(GameManagedDir)\Assembly-CSharp.dll'). Install the game, or pass -GameDir to build.ps1 / -p:GameDir=... to dotnet build." />
+  </Target>
+
+  <!-- dist\StarPlatinum\ is exactly what gets uploaded to the Workshop. -->
+  <Target Name="QmStage" AfterTargets="Build">
+    <ItemGroup>
+      <_QmSounds Include="$(RepoRoot)sounds\*.wav;$(RepoRoot)sounds\*.ogg;$(RepoRoot)sounds\*.mp3" />
+    </ItemGroup>
+    <RemoveDir Directories="$(DistDir)" />
+    <MakeDir Directories="$(DistDir)" />
+    <Copy SourceFiles="$(TargetPath);$(MSBuildProjectDirectory)\modmanifest.json" DestinationFolder="$(DistDir)" />
+    <Copy SourceFiles="$(RepoRoot)media\thumbnail.png" DestinationFolder="$(DistDir)" Condition="Exists('$(RepoRoot)media\thumbnail.png')" />
+    <Copy SourceFiles="@(_QmSounds)" DestinationFolder="$(DistDir)sounds\" />
+    <Message Importance="high" Text="Staged mod: $(DistDir)" />
+  </Target>
+
+  <Target Name="QmDeploy" AfterTargets="QmStage" Condition="'$(QmDeploy)' != 'false'">
+    <ItemGroup>
+      <_QmDist Include="$(DistDir)**\*" />
+    </ItemGroup>
+    <RemoveDir Directories="$(QmLocalModsDir)" />
+    <Copy SourceFiles="@(_QmDist)" DestinationFiles="@(_QmDist->'$(QmLocalModsDir)%(RecursiveDir)%(Filename)%(Extension)')" />
+    <Message Importance="high" Text="Deployed for local testing: $(QmLocalModsDir)" />
+  </Target>
+
+</Project>

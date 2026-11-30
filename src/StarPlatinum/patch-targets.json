@@ -1,0 +1,169 @@
+{
+  "description": "Every Quasimorph (MGSC) member StarPlatinum uses, in the format of Pompeoar/quasimorph-mods tools/Verify. Checked against the decompiled game 1.0.4.590s; loads in-game without errors. Compile-time references fail the build if they drift; the two Harmony targets are resolved by name at runtime and log a warning if missing.",
+  "types": [
+    {
+      "name": "MGSC.Player",
+      "methods": [
+        { "name": "ProcessMeleeAttackOnEnemy", "params": ["Creature", "DamageHitInfo&", "MeleeAttackInput", "BasePickupItem"], "why": "Harmony postfix for the ORA barrage; binds 'enemy', 'dmgHit', 'input', 'weapon'. Calls enemy.Injure itself and re-enters for sweep/cleave splash (input.IsSplash)." }
+      ]
+    },
+    {
+      "name": "MGSC.PlayerInteractionSystem",
+      "methods": [
+        { "name": "EvaluatePrimaryCursorAction", "why": "Harmony prefix (stand reach): a click on a hostile creature within reach queues one MoveCommand onto it. Binds playerCommandQueue, gameCam, mapRenderer, mapGrid, creatures, itemsOnFloor, mapObstacles, mapEntities." },
+        { "name": "MovePlayer", "why": "Harmony prefix on the overload with 'passMask' (stand reach): binds mapGrid, creatures, turnMetadata, x, y, ignoreMonsters, __result" },
+        { "name": "ProcessMeleeAttack", "params": ["Creatures", "Int32", "Int32", "Creature"], "why": "private static; called through a delegate for reach attacks" }
+      ]
+    },
+    {
+      "name": "MGSC.PathfindingSystem",
+      "methods": [
+        { "name": "RaycastDestinationCell", "why": "what the click hit" }
+      ]
+    },
+    {
+      "name": "MGSC.MapGrid",
+      "methods": [
+        { "name": "IsPassable", "params": ["CellPosition", "CellPosition", "ObstacleType"], "why": "clear line for a reach attack" },
+        { "name": "GetCell", "params": ["CellPosition"] }
+      ]
+    },
+    {
+      "name": "MGSC.Creature",
+      "methods": [
+        { "name": "Injure", "params": ["DamageHitInfo", "Boolean", "Boolean"], "why": "each extra barrage hit, playSounds: false" },
+        { "name": "IsAlly", "params": ["Creature"], "why": "skip allies for both features" }
+      ],
+      "properties": [
+        { "name": "CreatureData" },
+        { "name": "IsSeenByPlayer", "type": "Boolean", "why": "only show floating damage for visible targets" },
+        { "name": "Creature3dView", "type": "Creature3dView", "why": "screen position for ORA pop-ups (cosmetic)" }
+      ]
+    },
+    {
+      "name": "MGSC.Creature+MeleeAttackInput",
+      "fields": [
+        { "name": "IsSplash", "type": "Boolean", "why": "no barrage on sweep/cleave splash hits" },
+        { "name": "IsThrow", "type": "Boolean", "why": "no barrage on thrown weapons" }
+      ]
+    },
+    {
+      "name": "MGSC.Monster",
+      "methods": [
+        { "name": "GetActualActionPoints", "params": [], "why": "stun must cover every action point of the round (StunEffect ticks per AP)" }
+      ]
+    },
+    {
+      "name": "MGSC.BasePickupItem",
+      "properties": [
+        { "name": "IsImplicit", "type": "Boolean", "why": "bare hands are an implicit weapon item" }
+      ]
+    },
+    {
+      "name": "MGSC.DamageHitInfo",
+      "constructors": [[]],
+      "methods": [
+        { "name": "Clone", "params": ["DamageHitInfo"] }
+      ],
+      "fields": [
+        { "name": "wasMiss", "type": "Boolean" },
+        { "name": "wasCrit", "type": "Boolean" },
+        { "name": "wasStun", "type": "Boolean" },
+        { "name": "wasImmune", "type": "Boolean" },
+        { "name": "wasWound", "type": "Boolean" },
+        { "name": "woundDmgType", "type": "String" },
+        { "name": "usedWeapon", "type": "Boolean" },
+        { "name": "dirtyDmg", "type": "Int32" },
+        { "name": "finalDmg", "type": "Int32" },
+        { "name": "extraSkipAP", "type": "Int32" },
+        { "name": "statusEffectId", "type": "String" },
+        { "name": "damageDealer", "type": "Creature" }
+      ]
+    },
+    {
+      "name": "MGSC.StunEffect",
+      "constructors": [["Int32", "Boolean", "Boolean"]],
+      "why": "time stop; Monster.ProcessActionPoint skips the action while WoundSystem.HasAnyStun"
+    },
+    {
+      "name": "MGSC.BaseEffect",
+      "properties": [
+        { "name": "Duration", "type": "Int32", "setter": true, "why": "topped up each round while frozen" }
+      ]
+    },
+    {
+      "name": "MGSC.EffectsController",
+      "methods": [
+        { "name": "Add", "params": ["BaseEffect", "Boolean"] },
+        { "name": "First", "why": "generic First<StunEffect>()" },
+        { "name": "RemoveAllEffects", "why": "generic RemoveAllEffects<StunEffect>() when time resumes" }
+      ]
+    },
+    {
+      "name": "MGSC.Creatures",
+      "properties": [
+        { "name": "Player" },
+        { "name": "Monsters" }
+      ]
+    },
+    {
+      "name": "MGSC.RaidMetadata",
+      "properties": [
+        { "name": "TurnNumber", "type": "Int32", "why": "incremented once per round in DungeonGameMode.OnTurnChanged" }
+      ]
+    },
+    {
+      "name": "MGSC.TurnSystem",
+      "methods": [
+        { "name": "CanProcessPlayerTurn", "params": ["TurnController", "TurnMetadata", "Creatures"] }
+      ]
+    },
+    {
+      "name": "MGSC.UI",
+      "methods": [
+        { "name": "IsAnyShowing", "why": "IsAnyShowing(typeof(DungeonHudScreen)): true while any other screen is open" },
+        { "name": "Get", "why": "UI.Get<DungeonHudScreen>()" }
+      ]
+    },
+    {
+      "name": "MGSC.DungeonHudScreen",
+      "methods": [
+        { "name": "AddFlyingDamage", "params": ["Creature", "Int32", "Boolean", "String", "Boolean"] }
+      ]
+    },
+    {
+      "name": "MGSC.MessageLogEntry",
+      "methods": [
+        { "name": "GetFormattedOutput", "params": [], "why": "Harmony prefix: return our text verbatim instead of Localization.Get(tag)" }
+      ],
+      "properties": [
+        { "name": "MessageTag", "type": "String" }
+      ]
+    },
+    {
+      "name": "MGSC.CombatLogSystem",
+      "methods": [
+        { "name": "AddMessageEntry", "params": ["RaidMetadata", "CombatLog", "String", "Color"] }
+      ]
+    },
+    {
+      "name": "MGSC.Data",
+      "properties": [
+        { "name": "Keybinding", "static": true, "why": "warn when TimeStopKey clashes with a default in-raid binding" }
+      ]
+    },
+    {
+      "name": "MGSC.GameKeyRecord",
+      "properties": [
+        { "name": "Layout", "type": "String" },
+        { "name": "Bind1", "type": "List`1" },
+        { "name": "Bind2", "type": "List`1" }
+      ]
+    },
+    { "name": "MGSC.Colors" },
+    { "name": "MGSC.TurnController" },
+    { "name": "MGSC.TurnMetadata" },
+    { "name": "MGSC.CombatLog" },
+    { "name": "MGSC.State" }
+  ]
+}
